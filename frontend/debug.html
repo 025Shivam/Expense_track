@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Frontend-Backend Connection</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>Frontend-Backend Connection Debug</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Check Backend Connection</h3>
+        <button onclick="testBackendConnection()">Test GET /api/expenses</button>
+        <div id="test1-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 2: Test ML Service</h3>
+        <button onclick="testMLService()">Test ML Prediction</button>
+        <div id="test2-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Test 3: Add Expense</h3>
+        <input id="test-desc" placeholder="Description" value="Test expense" />
+        <input id="test-amount" type="number" placeholder="Amount" value="100" />
+        <button onclick="testAddExpense()">Add Test Expense</button>
+        <div id="test3-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>Current Expenses</h3>
+        <button onclick="loadExpenses()">Load Expenses</button>
+        <div id="expenses-list"></div>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:3002/api";
+        const ML_API = "http://127.0.0.1:5000/predict";
+
+        async function testBackendConnection() {
+            const resultDiv = document.getElementById("test1-result");
+            try {
+                resultDiv.innerHTML = '<span class="info">Testing...</span>';
+                const response = await fetch(`${API_BASE}/expenses`);
+                const data = await response.json();
+                resultDiv.innerHTML = `<span class="success">✓ Backend connected! Found ${data.length} expenses</span>`;
+                console.log("Backend response:", data);
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">✗ Backend error: ${error.message}</span>`;
+                console.error("Backend error:", error);
+            }
+        }
+
+        async function testMLService() {
+            const resultDiv = document.getElementById("test2-result");
+            try {
+                resultDiv.innerHTML = '<span class="info">Testing ML service...</span>';
+                const response = await fetch(ML_API, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ description: "coffee at starbucks" })
+                });
+                const data = await response.json();
+                resultDiv.innerHTML = `<span class="success">✓ ML service working! Predicted: ${data.category}</span>`;
+                console.log("ML response:", data);
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">✗ ML service error: ${error.message}</span>`;
+                console.error("ML error:", error);
+            }
+        }
+
+        async function testAddExpense() {
+            const resultDiv = document.getElementById("test3-result");
+            const desc = document.getElementById("test-desc").value;
+            const amount = parseFloat(document.getElementById("test-amount").value);
+            
+            if (!desc || !amount) {
+                resultDiv.innerHTML = '<span class="error">Please provide description and amount</span>';
+                return;
+            }
+
+            try {
+                resultDiv.innerHTML = '<span class="info">Adding expense...</span>';
+                const response = await fetch(`${API_BASE}/expenses`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ description: desc, amount: amount })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `<span class="success">✓ Expense added! ID: ${data._id}</span>`;
+                    console.log("Added expense:", data);
+                    loadExpenses(); // Refresh the list
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.innerHTML = `<span class="error">✗ Server error: ${response.status} - ${errorData}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">✗ Network error: ${error.message}</span>`;
+                console.error("Add expense error:", error);
+            }
+        }
+
+        async function loadExpenses() {
+            const resultDiv = document.getElementById("expenses-list");
+            try {
+                const response = await fetch(`${API_BASE}/expenses`);
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">Found ${data.length} expenses:</div>`;
+                data.forEach(expense => {
+                    const div = document.createElement("div");
+                    div.innerHTML = `${expense.description} - ₹${expense.amount} - ${expense.predictedCategory}`;
+                    resultDiv.appendChild(div);
+                });
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="error">Error loading expenses: ${error.message}</span>`;
+            }
+        }
+
+        // Auto-run tests on page load
+        window.onload = function() {
+            testBackendConnection();
+            testMLService();
+        };
+    </script>
+</body>
+</html>
